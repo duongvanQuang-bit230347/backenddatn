@@ -1,0 +1,43 @@
+package com.cmc.ekyc.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "customers")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Customer {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "customer_id")
+    private Long id;
+
+    @ManyToOne
+    @JoinColumn(name = "user_id") // Nhân viên/Admin tạo hồ sơ này
+    private User creator;
+
+    @Column(name = "full_name", nullable = false, length = 100)
+    private String fullName;
+
+    @Column(length = 15)
+    private String phone;
+
+    @Column(length = 100)
+    private String email;
+
+    @OneToOne(cascade = CascadeType.ALL)
+    @JoinColumn(name = "cccd_id", referencedColumnName = "cccd_id") // Khóa ngoại liên kết 1-1 với bảng CccdInformation
+    private CccdInformation cccdInformation;
+
+    @Column(name = "created_at")
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
+}
