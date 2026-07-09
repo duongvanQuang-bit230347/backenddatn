@@ -5,6 +5,7 @@ import com.cmc.ekyc.dto.response.CustomerResponse;
 import com.cmc.ekyc.entity.Customer;
 import com.cmc.ekyc.service.CustomerService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -41,9 +42,17 @@ public class CustomerController {
     }
 
     // 4. Xóa hồ sơ khách hàng khỏi hệ thống eKYC (Chỉ cho phép tài khoản hợp lệ thực thi)
+    @PreAuthorize("hasRole('ADMIN')") // <-- Chỉ tài khoản có vai trò ADMIN mới được chạy qua endpoint này
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteCustomer(@PathVariable("id") Long id) {
         customerService.deleteCustomer(id);
-        return ResponseEntity.ok(new ApiResponse<>(true, "Đã loại bỏ hồ sơ khách hàng mang ID " + id + " ra khỏi cơ sở dữ liệu", null));
+        return ResponseEntity.ok(new ApiResponse<>(true, "Xóa hồ sơ khách hàng thành công", null));
+    }
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<CustomerResponse>> updateCustomer(
+            @PathVariable("id") Long id,
+            @RequestBody com.cmc.ekyc.dto.request.CustomerUpdateRequest request) {
+        CustomerResponse response = customerService.updateCustomer(id, request);
+        return ResponseEntity.ok(new ApiResponse<>(true, "Cập nhật thông tin hồ sơ khách hàng thành công", response));
     }
 }

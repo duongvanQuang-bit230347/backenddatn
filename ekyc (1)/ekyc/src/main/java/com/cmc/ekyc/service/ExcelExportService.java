@@ -4,4 +4,5 @@ import java.io.ByteArrayInputStream;
 
 public interface ExcelExportService {
     ByteArrayInputStream exportCustomersToExcel();
+    java.io.ByteArrayInputStream exportCustomersToCsv();
 }
