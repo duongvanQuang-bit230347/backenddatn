@@ -52,4 +52,17 @@ public class HistoryController {
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(new InputStreamResource(in));
     }
+    @GetMapping("/export-csv")
+    public ResponseEntity<InputStreamResource> downloadCsvReport() {
+        java.io.ByteArrayInputStream in = excelExportService.exportCustomersToCsv();
+
+        HttpHeaders headers = new HttpHeaders();
+        // Định nghĩa tên file mặc định khi trình duyệt hoặc Frontend tải về
+        headers.add("Content-Disposition", "attachment; filename=danh_sach_khach_hang_ekyc.csv");
+
+        return ResponseEntity.ok()
+                .headers(headers)
+                .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                .body(new InputStreamResource(in));
+    }
 }

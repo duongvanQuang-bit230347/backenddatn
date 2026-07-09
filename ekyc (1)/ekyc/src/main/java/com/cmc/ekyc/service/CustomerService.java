@@ -9,4 +9,7 @@ public interface CustomerService {
     List<CustomerResponse> searchCustomers(String keyword);
     Customer getCustomerById(Long id); // Xem chi tiết hồ sơ đầy đủ ảnh
     void deleteCustomer(Long id);
+    // Thêm dòng này vào cuối file CustomerService.java (trước dấu đóng ngoặc vạn)
+    com.cmc.ekyc.dto.response.CustomerResponse updateCustomer(Long id, com.cmc.ekyc.dto.request.CustomerUpdateRequest request);
+
 }

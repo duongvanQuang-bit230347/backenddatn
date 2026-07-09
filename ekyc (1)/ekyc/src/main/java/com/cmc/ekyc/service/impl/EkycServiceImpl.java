@@ -1,8 +1,8 @@
 package com.cmc.ekyc.service.impl;
 
 import com.cmc.ekyc.client.AiClient;
-import com.cmc.ekyc.dto.response.AiOcrResponse;
 import com.cmc.ekyc.dto.response.AiFaceResponse;
+import com.cmc.ekyc.dto.response.AiOcrResponse;
 import com.cmc.ekyc.entity.*;
 import com.cmc.ekyc.enums.VerificationStatus;
 import com.cmc.ekyc.exception.BusinessException;
@@ -26,9 +26,13 @@ public class EkycServiceImpl implements EkycService {
     private final UserRepository userRepository;
     private final FileUtil fileUtil;
 
-    public EkycServiceImpl(AiClient aiClient, CccdInformationRepository cccdInformationRepository,
-                           CCCDValidator cccdValidator, CustomerRepository customerRepository,
-                           EkycHistoryRepository historyRepository, UserRepository userRepository, FileUtil fileUtil) {
+    public EkycServiceImpl(AiClient aiClient,
+                           CccdInformationRepository cccdInformationRepository,
+                           CCCDValidator cccdValidator,
+                           CustomerRepository customerRepository,
+                           EkycHistoryRepository historyRepository,
+                           UserRepository userRepository,
+                           FileUtil fileUtil) {
         this.aiClient = aiClient;
         this.cccdInformationRepository = cccdInformationRepository;
         this.cccdValidator = cccdValidator;
@@ -41,12 +45,21 @@ public class EkycServiceImpl implements EkycService {
     @Override
     @Transactional
     public CccdInformation processCccdOcr(MultipartFile file) {
+
+        // Gọi AI OCR
         AiOcrResponse aiResponse = aiClient.callOcrService(file);
+
+        // Kiểm tra số CCCD
         cccdValidator.validate(aiResponse.getCccdNumber());
+
+        // Kiểm tra thời hạn CCCD
+        cccdValidator.validateExpiryDate(aiResponse.getExpiryDate());
 
         return CccdInformation.builder()
                 .cccdNumber(aiResponse.getCccdNumber())
-                .fullName(aiResponse.getFullName() != null ? aiResponse.getFullName().toUpperCase() : "")
+                .fullName(aiResponse.getFullName() != null
+                        ? aiResponse.getFullName().toUpperCase()
+                        : "")
                 .dateOfBirth(aiResponse.getDateOfBirth())
                 .gender(aiResponse.getGender())
                 .nationality(aiResponse.getNationality())
@@ -57,46 +70,60 @@ public class EkycServiceImpl implements EkycService {
     }
 
     @Override
-    @Transactional // Đảm bảo tính toàn vẹn dữ liệu ACID của Spring Boot khi lưu đồng thời 3 bảng
-    public EkycHistory verifyFaceAndSaveCustomer(MultipartFile cccdImage, MultipartFile selfieImage, String cccdDataJson, String currentUsername) {
+    @Transactional
+    public EkycHistory verifyFaceAndSaveCustomer(
+            MultipartFile cccdImage,
+            MultipartFile selfieImage,
+            String cccdDataJson,
+            String currentUsername) {
+
         try {
             ObjectMapper mapper = new ObjectMapper();
-            CccdInformation validatedCccd = mapper.readValue(cccdDataJson, CccdInformation.class);
+            CccdInformation validatedCccd =
+                    mapper.readValue(cccdDataJson, CccdInformation.class);
+
             cccdValidator.validate(validatedCccd.getCccdNumber());
 
-            // 1. Gọi lõi dịch vụ AI đối khớp sinh trắc học khuôn mặt [cite: 408]
-            com.cmc.ekyc.dto.response.AiFaceResponse faceResponse = aiClient.callFaceVerification(cccdImage, selfieImage);
+            // Gọi AI Face Verification
+            AiFaceResponse faceResponse =
+                    aiClient.callFaceVerification(cccdImage, selfieImage);
 
-            // 2. Lưu vật lý file ảnh vào ổ đĩa hệ thống server
+            // Lưu ảnh
             String cccdPath = fileUtil.saveFile(cccdImage, "cccd");
             String selfiePath = fileUtil.saveFile(selfieImage, "selfie");
 
-            // 3. Định danh nhân viên giao dịch đang thao tác hệ thống
+            // Lấy nhân viên đang thao tác
             User operator = userRepository.findByUsername(currentUsername)
-                    .orElseThrow(() -> new BusinessException("Tài khoản nhân viên vận hành phiên eKYC không tồn tại."));
+                    .orElseThrow(() ->
+                            new BusinessException("Tài khoản nhân viên vận hành phiên eKYC không tồn tại."));
 
-            // 4. Lưu hồ sơ khách hàng kết hợp thông tin CCCD (CascadeType.ALL tự động đồng bộ)
+            // Lưu thông tin CCCD
             validatedCccd.setFrontImageUrl(cccdPath);
+
             Customer customer = Customer.builder()
                     .creator(operator)
                     .fullName(validatedCccd.getFullName())
                     .cccdInformation(validatedCccd)
                     .build();
+
             Customer savedCustomer = customerRepository.save(customer);
 
-            // 5. Ghi nhận lịch sử và trạng thái đối khớp cuối cùng
+            // Lưu lịch sử eKYC
             EkycHistory history = EkycHistory.builder()
                     .customer(savedCustomer)
                     .faceImageUrl(selfiePath)
                     .similarityScore(faceResponse.getSimilarityScore())
-                    .threshold(0.60f) // Ngưỡng nhận diện an toàn eKYC mặc định là 60%
-                    .result(faceResponse.getIsMatch() ? VerificationStatus.MATCHED : VerificationStatus.NOT_MATCHED)
+                    .threshold(0.60f)
+                    .result(faceResponse.getIsMatch()
+                            ? VerificationStatus.MATCHED
+                            : VerificationStatus.NOT_MATCHED)
                     .build();
 
             return historyRepository.save(history);
 
         } catch (Exception e) {
-            throw new BusinessException("Quy trình lưu hồ sơ định danh eKYC thất bại: " + e.getMessage());
+            throw new BusinessException(
+                    "Quy trình lưu hồ sơ định danh eKYC thất bại: " + e.getMessage());
         }
     }
 }
