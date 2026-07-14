@@ -10,6 +10,7 @@ import com.cmc.ekyc.repository.CustomerRepository;
 import com.cmc.ekyc.service.CustomerService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.cmc.ekyc.dto.request.RegisterRequest;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -93,5 +94,29 @@ public class CustomerServiceImpl implements CustomerService {
         Customer updatedCustomer = customerRepository.save(customer);
 
         return customerMapper.toResponse(updatedCustomer);
+    }
+    // THÊM ĐOẠN CODE NÀY VÀO:
+    @Override
+    public CustomerResponse createCustomer(RegisterRequest request) {
+        // 1. Tạo một thực thể Customer mới
+        Customer customer = new Customer();
+
+        // 2. Gán dữ liệu từ request sang entity
+        // (Lưu ý: Bạn hãy tự điều chỉnh tên các hàm get/set cho khớp với code của bạn)
+        customer.setFullName(request.getFullName());
+        customer.setPhone(request.getPhone());
+        customer.setEmail(request.getEmail());
+        // Thêm các trường khác nếu có...
+
+        // 3. Lưu vào Database
+        Customer savedCustomer = customerRepository.save(customer);
+
+        // 4. Trả về Response (Nếu bạn có dùng CustomerMapper thì hãy dùng nó)
+        CustomerResponse response = new CustomerResponse();
+        response.setId(savedCustomer.getId());
+        response.setFullName(savedCustomer.getFullName());
+        // Map thêm các trường khác...
+
+        return response;
     }
 }

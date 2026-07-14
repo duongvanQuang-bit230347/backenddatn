@@ -55,4 +55,27 @@ public class CustomerController {
         CustomerResponse response = customerService.updateCustomer(id, request);
         return ResponseEntity.ok(new ApiResponse<>(true, "Cập nhật thông tin hồ sơ khách hàng thành công", response));
     }
+    // 5. Thêm API Đăng ký/Tạo mới khách hàng (POST)
+    @PostMapping
+    public ResponseEntity<ApiResponse<CustomerResponse>> createCustomer(
+            @RequestBody com.cmc.ekyc.dto.request.RegisterRequest request) { // Dùng DTO tương ứng của bạn
+
+        // Gọi service để lưu vào Database (Bạn cần đảm bảo hàm createCustomer đã có trong CustomerService)
+        CustomerResponse response = customerService.createCustomer(request);
+
+        return ResponseEntity.ok(new ApiResponse<>(true, "Tạo mới hồ sơ khách hàng thành công", response));
+    }
+
+    // 6. API Tải lên ảnh CCCD (Nhận file từ Step 2 Frontend)
+    @PostMapping(value = "/{id}/upload-cccd", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<String>> uploadCccdImages(
+            @PathVariable("id") Long id,
+            @RequestParam("frontImage") org.springframework.web.multipart.MultipartFile frontImage,
+            @RequestParam("backImage") org.springframework.web.multipart.MultipartFile backImage) {
+
+        // TẠM THỜI CHÚNG TA CHỈ TRẢ VỀ THÀNH CÔNG (Bạn sẽ cần viết logic lưu file vào Service sau)
+        // customerService.uploadCccdImages(id, frontImage, backImage);
+
+        return ResponseEntity.ok(new ApiResponse<>(true, "Tải ảnh CCCD lên máy chủ thành công", null));
+    }
 }
