@@ -46,17 +46,19 @@ public class EkycServiceImpl implements EkycService {
     @Transactional
     public CccdInformation processCccdOcr(MultipartFile file) {
 
-        // Gọi AI OCR
+        // 1. Gọi AI OCR từ FastAPI qua AiClient
         AiOcrResponse aiResponse = aiClient.callOcrService(file);
 
-        // Kiểm tra số CCCD
-        cccdValidator.validate(aiResponse.getCccdNumber());
+        // 2. Validate số CCCD
+        cccdValidator.validate(aiResponse.getIdNumber());
 
-        // Kiểm tra thời hạn CCCD
-        cccdValidator.validateExpiryDate(aiResponse.getExpiryDate());
+        // 3. Lấy ngày hết hạn (dateOfExpiry) và validate
+        String expiry = aiResponse.getDateOfExpiry() != null ? aiResponse.getDateOfExpiry() : "";
+        cccdValidator.validateExpiryDate(expiry);
 
+        // 4. Map toàn bộ sang CccdInformation Entity
         return CccdInformation.builder()
-                .cccdNumber(aiResponse.getCccdNumber())
+                .cccdNumber(aiResponse.getIdNumber())
                 .fullName(aiResponse.getFullName() != null
                         ? aiResponse.getFullName().toUpperCase()
                         : "")
@@ -65,7 +67,7 @@ public class EkycServiceImpl implements EkycService {
                 .nationality(aiResponse.getNationality())
                 .placeOfOrigin(aiResponse.getPlaceOfOrigin())
                 .placeOfResidence(aiResponse.getPlaceOfResidence())
-                .expiryDate(aiResponse.getExpiryDate())
+                .expiryDate(expiry)
                 .build();
     }
 
