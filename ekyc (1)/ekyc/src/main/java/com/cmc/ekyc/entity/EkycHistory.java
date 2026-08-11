@@ -1,6 +1,7 @@
 package com.cmc.ekyc.entity;
 
 import com.cmc.ekyc.enums.VerificationStatus;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
@@ -35,6 +36,7 @@ public class EkycHistory {
     private VerificationStatus result; // MATCHED hoặc NOT_MATCHED [cite: 919]
 
     @Column(name = "verify_time")
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime verifyTime;
 
     @PrePersist

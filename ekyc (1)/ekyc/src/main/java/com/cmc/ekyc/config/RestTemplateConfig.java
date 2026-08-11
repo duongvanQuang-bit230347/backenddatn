@@ -1,8 +1,10 @@
 package com.cmc.ekyc.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.web.client.RestTemplate;
 
 @Configuration
@@ -14,7 +16,12 @@ public class RestTemplateConfig {
     }
 
     @Bean
+    @Primary
     public ObjectMapper objectMapper() {
-        return new ObjectMapper();
+        ObjectMapper mapper = new ObjectMapper();
+        // Bổ sung dòng này để Jackson hỗ trợ serialize LocalDateTime
+        mapper.registerModule(new JavaTimeModule());
+        return mapper;
     }
+
 }

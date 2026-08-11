@@ -2,11 +2,12 @@ package com.cmc.ekyc.controller;
 
 import com.cmc.ekyc.common.ApiResponse;
 import com.cmc.ekyc.entity.CccdInformation;
+import com.cmc.ekyc.entity.EkycHistory;
 import com.cmc.ekyc.service.EkycService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import com.cmc.ekyc.entity.EkycHistory;
 
 @RestController
 @RequestMapping("/api/v1/ekyc")
@@ -31,17 +32,17 @@ public class EkycController {
 
         return ResponseEntity.ok(apiResponse);
     }
+
     @PostMapping("/verify")
     public ResponseEntity<ApiResponse<EkycHistory>> verifyCustomerFace(
             @RequestParam("cccd_image") MultipartFile cccdImage,
             @RequestParam("selfie_image") MultipartFile selfieImage,
             @RequestParam("cccd_data_json") String cccdDataJson) {
 
-        // Tự động bóc tách tên nhân viên từ mã JWT Token trong Security Context
-        String currentUsername = org.springframework.security.core.context.SecurityContextHolder.getContext()
-                .getAuthentication().getName();
+        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
 
-        EkycHistory executionReport = ekycService.verifyFaceAndSaveCustomer(cccdImage, selfieImage, cccdDataJson, currentUsername);
+        EkycHistory executionReport = ekycService.verifyFaceAndSaveCustomer(
+                cccdImage, selfieImage, cccdDataJson, currentUsername);
 
         ApiResponse<EkycHistory> apiResponse = ApiResponse.<EkycHistory>builder()
                 .success(true)

@@ -45,23 +45,18 @@ public class EkycServiceImpl implements EkycService {
     @Override
     @Transactional
     public CccdInformation processCccdOcr(MultipartFile file) {
-
-        // 1. Gọi AI OCR từ FastAPI qua AiClient
+        // 1. Gọi AI OCR từ FastAPI
         AiOcrResponse aiResponse = aiClient.callOcrService(file);
 
-        // 2. Validate số CCCD
+        // 2. Validate dữ liệu OCR
         cccdValidator.validate(aiResponse.getIdNumber());
-
-        // 3. Lấy ngày hết hạn (dateOfExpiry) và validate
         String expiry = aiResponse.getDateOfExpiry() != null ? aiResponse.getDateOfExpiry() : "";
         cccdValidator.validateExpiryDate(expiry);
 
-        // 4. Map toàn bộ sang CccdInformation Entity
+        // 3. Map sang Entity
         return CccdInformation.builder()
                 .cccdNumber(aiResponse.getIdNumber())
-                .fullName(aiResponse.getFullName() != null
-                        ? aiResponse.getFullName().toUpperCase()
-                        : "")
+                .fullName(aiResponse.getFullName() != null ? aiResponse.getFullName().toUpperCase() : "")
                 .dateOfBirth(aiResponse.getDateOfBirth())
                 .gender(aiResponse.getGender())
                 .nationality(aiResponse.getNationality())
@@ -81,51 +76,73 @@ public class EkycServiceImpl implements EkycService {
 
         try {
             ObjectMapper mapper = new ObjectMapper();
-            CccdInformation validatedCccd =
-                    mapper.readValue(cccdDataJson, CccdInformation.class);
 
+            if (cccdDataJson != null && cccdDataJson.startsWith("\"") && cccdDataJson.endsWith("\"")) {
+                cccdDataJson = mapper.readValue(cccdDataJson, String.class);
+            }
+
+            CccdInformation validatedCccd = mapper.readValue(cccdDataJson, CccdInformation.class);
             cccdValidator.validate(validatedCccd.getCccdNumber());
 
-            // Gọi AI Face Verification
-            AiFaceResponse faceResponse =
-                    aiClient.callFaceVerification(cccdImage, selfieImage);
+            // -----------------------------------------------------------------------------
+            // YÊU CẦU 1: KIỂM TRA SỐ CCCD ĐÃ TỒN TẠI TRONG DATABASE CHƯA
+            // -----------------------------------------------------------------------------
+            boolean isCccdExist = cccdInformationRepository.findByCccdNumber(validatedCccd.getCccdNumber()).isPresent();
+            if (isCccdExist) {
+                throw new BusinessException("Tài khoản với số CCCD [" + validatedCccd.getCccdNumber() + "] đã tồn tại trong hệ thống.");
+            }
 
-            // Lưu ảnh
+            // -----------------------------------------------------------------------------
+            // YÊU CẦU 2: GỌI AI ĐỐI SÁNH KHUÔN MẶT VÀ KIỂM TRA MỨC ĐỘ TRÙNG KHỚP
+            // -----------------------------------------------------------------------------
+            AiFaceResponse faceResponse = aiClient.callFaceVerification(cccdImage, selfieImage);
+
+            // Nếu AI trả về result = false (NOT_MATCHED) hoặc null -> Báo lỗi và dừng ngay (không lưu DB/File)
+            if (faceResponse == null || !Boolean.TRUE.equals(faceResponse.getIsMatch())) {
+                throw new BusinessException("Xác thực khuôn mặt thất bại: Khuôn mặt không trùng khớp với ảnh CCCD (NOT_MATCHED). Hồ sơ không được lưu!");
+            }
+
+            // -----------------------------------------------------------------------------
+            // KHI ĐÃ MATCHED VÀ CCCD CHƯA TỒN TẠI -> TIẾN HÀNH LƯU FILE VÀ DATABASE
+            // -----------------------------------------------------------------------------
+
+            // 1. Lưu tệp ảnh vào đĩa cứng/storage
             String cccdPath = fileUtil.saveFile(cccdImage, "cccd");
             String selfiePath = fileUtil.saveFile(selfieImage, "selfie");
 
-            // Lấy nhân viên đang thao tác
+            // 2. Lấy nhân viên thao tác
             User operator = userRepository.findByUsername(currentUsername)
-                    .orElseThrow(() ->
-                            new BusinessException("Tài khoản nhân viên vận hành phiên eKYC không tồn tại."));
+                    .orElseThrow(() -> new BusinessException("Tài khoản nhân viên vận hành không tồn tại."));
 
-            // Lưu thông tin CCCD
+            // 3. Lưu bản ghi CccdInformation
             validatedCccd.setFrontImageUrl(cccdPath);
+            CccdInformation savedCccd = cccdInformationRepository.save(validatedCccd);
 
+            // 4. Tạo mới Khách hàng (Customer)
             Customer customer = Customer.builder()
                     .creator(operator)
-                    .fullName(validatedCccd.getFullName())
-                    .cccdInformation(validatedCccd)
+                    .fullName(savedCccd.getFullName())
+                    .cccdInformation(savedCccd)
                     .build();
 
             Customer savedCustomer = customerRepository.save(customer);
 
-            // Lưu lịch sử eKYC
+            // 5. Lưu Lịch sử eKYC
             EkycHistory history = EkycHistory.builder()
                     .customer(savedCustomer)
                     .faceImageUrl(selfiePath)
                     .similarityScore(faceResponse.getSimilarityScore())
                     .threshold(0.60f)
-                    .result(faceResponse.getIsMatch()
-                            ? VerificationStatus.MATCHED
-                            : VerificationStatus.NOT_MATCHED)
+                    .result(VerificationStatus.MATCHED)
                     .build();
 
             return historyRepository.save(history);
 
+        } catch (BusinessException e) {
+            // Giữ nguyên thông báo lỗi nghiệp vụ để trả về cho Client/Postman
+            throw e;
         } catch (Exception e) {
-            throw new BusinessException(
-                    "Quy trình lưu hồ sơ định danh eKYC thất bại: " + e.getMessage());
+            throw new BusinessException("Quy trình lưu hồ sơ định danh eKYC thất bại: " + e.getMessage());
         }
     }
 }
