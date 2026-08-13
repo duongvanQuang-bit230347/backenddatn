@@ -5,12 +5,15 @@ import com.cmc.ekyc.dto.request.UserCreateRequest;
 import com.cmc.ekyc.dto.request.UserUpdateRequest;
 import com.cmc.ekyc.dto.response.UserResponse;
 import com.cmc.ekyc.service.UserService;
+import jakarta.validation.Valid; // Bổ sung import
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -20,7 +23,7 @@ public class UserController {
     private final UserService userService;
 
     @PostMapping
-    public ApiResponse<UserResponse> createUser(@RequestBody UserCreateRequest request) {
+    public ApiResponse<UserResponse> createUser(@Valid @RequestBody UserCreateRequest request) { // Thêm @Valid
         return ApiResponse.success("Tạo tài khoản người dùng thành công", userService.createUser(request));
     }
 
@@ -39,8 +42,6 @@ public class UserController {
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-
-        // Tạo Pageable cố định sắp xếp theo field 'id' giảm dần
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
         return ApiResponse.success(userService.getAllUsers(keyword, pageable));
     }

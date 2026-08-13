@@ -35,14 +35,16 @@ public class EkycController {
 
     @PostMapping("/verify")
     public ResponseEntity<ApiResponse<EkycHistory>> verifyCustomerFace(
+            @RequestParam("customer_id") Long customerId, // Nhận customer_id đã tạo tạm ở Bước 1
             @RequestParam("cccd_image") MultipartFile cccdImage,
             @RequestParam("selfie_image") MultipartFile selfieImage,
             @RequestParam("cccd_data_json") String cccdDataJson) {
 
         String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
 
+        // Truyền customerId vào làm tham số đầu tiên
         EkycHistory executionReport = ekycService.verifyFaceAndSaveCustomer(
-                cccdImage, selfieImage, cccdDataJson, currentUsername);
+                customerId, cccdImage, selfieImage, cccdDataJson, currentUsername);
 
         ApiResponse<EkycHistory> apiResponse = ApiResponse.<EkycHistory>builder()
                 .success(true)

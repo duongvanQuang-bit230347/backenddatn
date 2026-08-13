@@ -9,6 +9,7 @@ public interface EkycService {
     CccdInformation processCccdOcr(MultipartFile file);
 
     EkycHistory verifyFaceAndSaveCustomer(
+            Long customerId, // Nhận customerId từ Bước 1
             MultipartFile cccdImage,
             MultipartFile selfieImage,
             String cccdDataJson,
