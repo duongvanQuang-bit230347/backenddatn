@@ -4,27 +4,77 @@ import com.cmc.ekyc.dto.request.CustomerUpdateRequest;
 import com.cmc.ekyc.dto.response.CustomerResponse;
 import com.cmc.ekyc.entity.CccdInformation;
 import com.cmc.ekyc.entity.Customer;
+import com.cmc.ekyc.exception.BusinessException;
 import com.cmc.ekyc.exception.ResourceNotFoundException;
 import com.cmc.ekyc.mapper.CustomerMapper;
+import com.cmc.ekyc.repository.CccdInformationRepository;
 import com.cmc.ekyc.repository.CustomerRepository;
 import com.cmc.ekyc.service.CustomerService;
+import com.cmc.ekyc.util.FileUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.cmc.ekyc.dto.request.RegisterRequest;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final CccdInformationRepository cccdInformationRepository;
     private final CustomerMapper customerMapper;
+    private final FileUtil fileUtil;
 
     public CustomerServiceImpl(CustomerRepository customerRepository,
-                               CustomerMapper customerMapper) {
+                               CccdInformationRepository cccdInformationRepository,
+                               CustomerMapper customerMapper,
+                               FileUtil fileUtil) {
         this.customerRepository = customerRepository;
+        this.cccdInformationRepository = cccdInformationRepository;
         this.customerMapper = customerMapper;
+        this.fileUtil = fileUtil;
+    }
+
+    @Override
+    @Transactional
+    public CustomerResponse createCustomer(
+            String fullName,
+            String phone,
+            String email,
+            String note,
+            MultipartFile fileFront) {
+
+        Customer customer = new Customer();
+        customer.setFullName(fullName);
+        customer.setPhone(phone);
+        customer.setEmail(email);
+        customer.setCreatedAt(LocalDateTime.now());
+
+        Customer savedCustomer = customerRepository.save(customer);
+
+        if (fileFront != null && !fileFront.isEmpty()) {
+            try {
+                // Xử lý IOException từ fileUtil
+                String frontUrl = fileUtil.saveFile(fileFront, "uploads/cccd");
+
+                CccdInformation cccd = new CccdInformation();
+                cccd.setFrontImageUrl(frontUrl);
+                cccd.setCccdNumber("TEMP_" + UUID.randomUUID().toString().substring(0, 7));
+                cccd.setFullName(fullName != null ? fullName.toUpperCase() : "CHƯA XÁC THỰC");
+
+                CccdInformation savedCccd = cccdInformationRepository.save(cccd);
+
+                savedCustomer.setCccdInformation(savedCccd);
+                savedCustomer = customerRepository.save(savedCustomer);
+            } catch (Exception e) {
+                throw new BusinessException("Lỗi khi lưu tệp ảnh CCCD: " + e.getMessage());
+            }
+        }
+
+        return customerMapper.toResponse(savedCustomer);
     }
 
     @Override
@@ -64,26 +114,18 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public CustomerResponse updateCustomer(Long id, CustomerUpdateRequest request) {
-
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy hồ sơ khách hàng ID: " + id));
 
-        // Cập nhật thông tin Customer
         customer.setFullName(request.getFullName());
         customer.setPhone(request.getPhone());
         customer.setEmail(request.getEmail());
 
-        // Cập nhật thông tin CCCD (nếu có)
         CccdInformation cccd = customer.getCccdInformation();
-
         if (cccd != null) {
             cccd.setCccdNumber(request.getCccdNumber());
-            cccd.setFullName(
-                    request.getFullName() != null
-                            ? request.getFullName().toUpperCase()
-                            : null
-            );
+            cccd.setFullName(request.getFullName() != null ? request.getFullName().toUpperCase() : null);
             cccd.setDateOfBirth(request.getDateOfBirth());
             cccd.setGender(request.getGender());
             cccd.setNationality(request.getNationality());
@@ -92,31 +134,6 @@ public class CustomerServiceImpl implements CustomerService {
         }
 
         Customer updatedCustomer = customerRepository.save(customer);
-
         return customerMapper.toResponse(updatedCustomer);
-    }
-    // THÊM ĐOẠN CODE NÀY VÀO:
-    @Override
-    public CustomerResponse createCustomer(RegisterRequest request) {
-        // 1. Tạo một thực thể Customer mới
-        Customer customer = new Customer();
-
-        // 2. Gán dữ liệu từ request sang entity
-        // (Lưu ý: Bạn hãy tự điều chỉnh tên các hàm get/set cho khớp với code của bạn)
-        customer.setFullName(request.getFullName());
-        customer.setPhone(request.getPhone());
-        customer.setEmail(request.getEmail());
-        // Thêm các trường khác nếu có...
-
-        // 3. Lưu vào Database
-        Customer savedCustomer = customerRepository.save(customer);
-
-        // 4. Trả về Response (Nếu bạn có dùng CustomerMapper thì hãy dùng nó)
-        CustomerResponse response = new CustomerResponse();
-        response.setId(savedCustomer.getId());
-        response.setFullName(savedCustomer.getFullName());
-        // Map thêm các trường khác...
-
-        return response;
     }
 }

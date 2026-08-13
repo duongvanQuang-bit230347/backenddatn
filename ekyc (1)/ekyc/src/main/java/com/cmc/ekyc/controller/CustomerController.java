@@ -1,12 +1,14 @@
 package com.cmc.ekyc.controller;
 
 import com.cmc.ekyc.common.ApiResponse;
+import com.cmc.ekyc.dto.request.CustomerUpdateRequest;
 import com.cmc.ekyc.dto.response.CustomerResponse;
 import com.cmc.ekyc.entity.Customer;
 import com.cmc.ekyc.service.CustomerService;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
 
 @RestController
@@ -20,62 +22,44 @@ public class CustomerController {
         this.customerService = customerService;
     }
 
-    // 1. Lấy toàn bộ danh sách khách hàng
+    // Endpoint Bước 1: Nhận Form data thông tin khách hàng + 1 File ảnh mặt trước CCCD
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<CustomerResponse> createCustomer(
+            @RequestParam("fullName") String fullName,
+            @RequestParam("phone") String phone,
+            @RequestParam(value = "email", required = false) String email,
+            @RequestParam(value = "note", required = false) String note,
+            @RequestPart(value = "fileFront", required = false) MultipartFile fileFront) {
+
+        CustomerResponse response = customerService.createCustomer(
+                fullName, phone, email, note, fileFront);
+
+        return ApiResponse.success("Tạo thông tin khách hàng thành công!", response);
+    }
+
     @GetMapping
-    public ResponseEntity<ApiResponse<List<CustomerResponse>>> getAllCustomers() {
-        List<CustomerResponse> list = customerService.getAllCustomers();
-        return ResponseEntity.ok(new ApiResponse<>(true, "Tải danh sách hồ sơ thành công", list));
+    public ApiResponse<List<CustomerResponse>> getAllCustomers() {
+        return ApiResponse.success(customerService.getAllCustomers());
     }
 
-    // 2. Tìm kiếm khách hàng động theo Tên hoặc Số CCCD
     @GetMapping("/search")
-    public ResponseEntity<ApiResponse<List<CustomerResponse>>> searchCustomers(@RequestParam("keyword") String keyword) {
-        List<CustomerResponse> list = customerService.searchCustomers(keyword);
-        return ResponseEntity.ok(new ApiResponse<>(true, "Kết quả truy vấn theo từ khóa: " + keyword, list));
+    public ApiResponse<List<CustomerResponse>> searchCustomers(@RequestParam String keyword) {
+        return ApiResponse.success(customerService.searchCustomers(keyword));
     }
 
-    // 3. Xem chi tiết thông tin hồ sơ kèm liên kết dữ liệu ảnh CCCD
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Customer>> getCustomerById(@PathVariable("id") Long id) {
-        Customer customer = customerService.getCustomerById(id);
-        return ResponseEntity.ok(new ApiResponse<>(true, "Tải chi tiết hồ sơ khách hàng thành công", customer));
+    public ApiResponse<Customer> getCustomerById(@PathVariable Long id) {
+        return ApiResponse.success(customerService.getCustomerById(id));
     }
 
-    // 4. Xóa hồ sơ khách hàng khỏi hệ thống eKYC (Chỉ cho phép tài khoản hợp lệ thực thi)
-    @PreAuthorize("hasRole('ADMIN')") // <-- Chỉ tài khoản có vai trò ADMIN mới được chạy qua endpoint này
-    @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteCustomer(@PathVariable("id") Long id) {
-        customerService.deleteCustomer(id);
-        return ResponseEntity.ok(new ApiResponse<>(true, "Xóa hồ sơ khách hàng thành công", null));
-    }
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<CustomerResponse>> updateCustomer(
-            @PathVariable("id") Long id,
-            @RequestBody com.cmc.ekyc.dto.request.CustomerUpdateRequest request) {
-        CustomerResponse response = customerService.updateCustomer(id, request);
-        return ResponseEntity.ok(new ApiResponse<>(true, "Cập nhật thông tin hồ sơ khách hàng thành công", response));
-    }
-    // 5. Thêm API Đăng ký/Tạo mới khách hàng (POST)
-    @PostMapping
-    public ResponseEntity<ApiResponse<CustomerResponse>> createCustomer(
-            @RequestBody com.cmc.ekyc.dto.request.RegisterRequest request) { // Dùng DTO tương ứng của bạn
-
-        // Gọi service để lưu vào Database (Bạn cần đảm bảo hàm createCustomer đã có trong CustomerService)
-        CustomerResponse response = customerService.createCustomer(request);
-
-        return ResponseEntity.ok(new ApiResponse<>(true, "Tạo mới hồ sơ khách hàng thành công", response));
+    public ApiResponse<CustomerResponse> updateCustomer(@PathVariable Long id, @RequestBody CustomerUpdateRequest request) {
+        return ApiResponse.success(customerService.updateCustomer(id, request));
     }
 
-    // 6. API Tải lên ảnh CCCD (Nhận file từ Step 2 Frontend)
-    @PostMapping(value = "/{id}/upload-cccd", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ApiResponse<String>> uploadCccdImages(
-            @PathVariable("id") Long id,
-            @RequestParam("frontImage") org.springframework.web.multipart.MultipartFile frontImage,
-            @RequestParam("backImage") org.springframework.web.multipart.MultipartFile backImage) {
-
-        // TẠM THỜI CHÚNG TA CHỈ TRẢ VỀ THÀNH CÔNG (Bạn sẽ cần viết logic lưu file vào Service sau)
-        // customerService.uploadCccdImages(id, frontImage, backImage);
-
-        return ResponseEntity.ok(new ApiResponse<>(true, "Tải ảnh CCCD lên máy chủ thành công", null));
+    @DeleteMapping("/{id}")
+    public ApiResponse<String> deleteCustomer(@PathVariable Long id) {
+        customerService.deleteCustomer(id);
+        return ApiResponse.success("Xóa khách hàng thành công!");
     }
 }

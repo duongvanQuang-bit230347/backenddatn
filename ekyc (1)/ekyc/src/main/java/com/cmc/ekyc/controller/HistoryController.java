@@ -2,13 +2,18 @@ package com.cmc.ekyc.controller;
 
 import com.cmc.ekyc.common.ApiResponse;
 import com.cmc.ekyc.entity.EkycHistory;
+import com.cmc.ekyc.enums.VerificationStatus;
 import com.cmc.ekyc.repository.EkycHistoryRepository;
 import com.cmc.ekyc.service.ExcelExportService;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
 import java.io.ByteArrayInputStream;
 import java.util.List;
 
@@ -25,17 +30,21 @@ public class HistoryController {
         this.excelExportService = excelExportService;
     }
 
-    // 1. Tải danh sách lịch sử xác thực eKYC (Màn hình UI Lịch sử)
+    // 1. Tải danh sách lịch sử xác thực eKYC (Hỗ trợ cả lấy tất cả lẫn Lọc/Tìm kiếm/Phân trang)
     @GetMapping
-    public ResponseEntity<ApiResponse<List<EkycHistory>>> getEkycHistoryLog() {
-        // Lấy toàn bộ lịch sử từ cơ sở dữ liệu
-        List<EkycHistory> logList = historyRepository.findAll();
+    public ResponseEntity<ApiResponse<Object>> getEkycHistoryLog(
+            @RequestParam(required = false) VerificationStatus status,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false, defaultValue = "false") boolean paged,
+            @PageableDefault(size = 10) Pageable pageable) {
 
-        return ResponseEntity.ok(new ApiResponse<>(
-                true,
-                "Tải toàn bộ dữ liệu nhật ký lịch sử xác thực eKYC thành công",
-                logList
-        ));
+        if (paged) {
+            Page<EkycHistory> pageList = historyRepository.searchHistory(status, keyword, pageable);
+            return ResponseEntity.ok(ApiResponse.success("Lấy danh sách lịch sử phân trang thành công", pageList));
+        }
+
+        List<EkycHistory> logList = historyRepository.findAll();
+        return ResponseEntity.ok(ApiResponse.success("Tải toàn bộ dữ liệu nhật ký lịch sử xác thực eKYC thành công", logList));
     }
 
     // 2. Endpoint xuất file Excel báo cáo danh sách hồ sơ khách hàng
@@ -43,7 +52,6 @@ public class HistoryController {
     public ResponseEntity<InputStreamResource> downloadExcelReport() {
         ByteArrayInputStream in = excelExportService.exportCustomersToExcel();
 
-        // Thiết lập cấu trúc Headers để trình duyệt hiểu đây là một file tải xuống (.xlsx)
         HttpHeaders headers = new HttpHeaders();
         headers.add("Content-Disposition", "attachment; filename=danh_sach_khach_hang_ekyc.xlsx");
 
@@ -52,12 +60,13 @@ public class HistoryController {
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(new InputStreamResource(in));
     }
+
+    // 3. Endpoint xuất file CSV báo cáo danh sách hồ sơ khách hàng
     @GetMapping("/export-csv")
     public ResponseEntity<InputStreamResource> downloadCsvReport() {
-        java.io.ByteArrayInputStream in = excelExportService.exportCustomersToCsv();
+        ByteArrayInputStream in = excelExportService.exportCustomersToCsv();
 
         HttpHeaders headers = new HttpHeaders();
-        // Định nghĩa tên file mặc định khi trình duyệt hoặc Frontend tải về
         headers.add("Content-Disposition", "attachment; filename=danh_sach_khach_hang_ekyc.csv");
 
         return ResponseEntity.ok()

@@ -24,7 +24,7 @@ public class Customer {
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
-    @Column(length = 15)
+    @Column(length = 20)
     private String phone;
 
     @Column(length = 100)
