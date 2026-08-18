@@ -3,6 +3,7 @@ package com.cmc.ekyc.controller;
 import com.cmc.ekyc.common.ApiResponse;
 import com.cmc.ekyc.entity.EkycHistory;
 import com.cmc.ekyc.enums.VerificationStatus;
+import com.cmc.ekyc.exception.ResourceNotFoundException;
 import com.cmc.ekyc.repository.EkycHistoryRepository;
 import com.cmc.ekyc.service.ExcelExportService;
 import org.springframework.core.io.InputStreamResource;
@@ -30,7 +31,16 @@ public class HistoryController {
         this.excelExportService = excelExportService;
     }
 
-    // 1. Tải danh sách lịch sử xác thực eKYC (Hỗ trợ cả lấy tất cả lẫn Lọc/Tìm kiếm/Phân trang)
+    // 1. Xem chi tiết lịch sử xác thực eKYC theo ID
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<EkycHistory>> getHistoryDetail(@PathVariable("id") Long id) {
+        EkycHistory history = historyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lịch sử xác thực với ID: " + id));
+
+        return ResponseEntity.ok(ApiResponse.success("Lấy chi tiết lịch sử xác thực thành công", history));
+    }
+
+    // 2. Tải danh sách lịch sử xác thực eKYC (Hỗ trợ cả lấy tất cả lẫn Lọc/Tìm kiếm/Phân trang)
     @GetMapping
     public ResponseEntity<ApiResponse<Object>> getEkycHistoryLog(
             @RequestParam(required = false) VerificationStatus status,
@@ -47,7 +57,7 @@ public class HistoryController {
         return ResponseEntity.ok(ApiResponse.success("Tải toàn bộ dữ liệu nhật ký lịch sử xác thực eKYC thành công", logList));
     }
 
-    // 2. Endpoint xuất file Excel báo cáo danh sách hồ sơ khách hàng
+    // 3. Endpoint xuất file Excel báo cáo danh sách hồ sơ khách hàng
     @GetMapping("/export-excel")
     public ResponseEntity<InputStreamResource> downloadExcelReport() {
         ByteArrayInputStream in = excelExportService.exportCustomersToExcel();
@@ -61,7 +71,7 @@ public class HistoryController {
                 .body(new InputStreamResource(in));
     }
 
-    // 3. Endpoint xuất file CSV báo cáo danh sách hồ sơ khách hàng
+    // 4. Endpoint xuất file CSV báo cáo danh sách hồ sơ khách hàng
     @GetMapping("/export-csv")
     public ResponseEntity<InputStreamResource> downloadCsvReport() {
         ByteArrayInputStream in = excelExportService.exportCustomersToCsv();

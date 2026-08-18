@@ -2,8 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/backenddatn.iml" filepath="$PROJECT_DIR$/.idea/backenddatn.iml" />
-      <module fileurl="file://$PROJECT_DIR$/ekyc (1)/ekyc/ekyc.iml" filepath="$PROJECT_DIR$/ekyc (1)/ekyc/ekyc.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/backenddatn7.iml" filepath="$PROJECT_DIR$/.idea/backenddatn7.iml" />
     </modules>
   </component>
 </project>
