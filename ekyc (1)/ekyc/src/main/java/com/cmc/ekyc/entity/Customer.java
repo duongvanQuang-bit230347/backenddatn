@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "customers")
@@ -35,6 +36,7 @@ public class Customer {
     @JoinColumn(name = "cccd_id", referencedColumnName = "cccd_id") // Khóa ngoại liên kết 1-1 với bảng CccdInformation
     private CccdInformation cccdInformation;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "customer", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<EkycHistory> ekycHistories;
 
