@@ -25,4 +25,5 @@ public interface CustomerService {
     List<CustomerResponse> getAllCustomers();
     List<CustomerResponse> searchCustomers(String keyword);
     void deleteCustomer(Long id);
+    CustomerResponse registerFullCustomer(String fullName, String phone, String email, MultipartFile fileFront, MultipartFile fileSelfie, String cccdDataJson, Float similarityScore, String currentUsername);
 }

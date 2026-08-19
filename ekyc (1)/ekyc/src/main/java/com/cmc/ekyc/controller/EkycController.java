@@ -1,11 +1,10 @@
 package com.cmc.ekyc.controller;
 
 import com.cmc.ekyc.common.ApiResponse;
+import com.cmc.ekyc.dto.response.AiFaceResponse;
 import com.cmc.ekyc.entity.CccdInformation;
-import com.cmc.ekyc.entity.EkycHistory;
 import com.cmc.ekyc.service.EkycService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -33,23 +32,18 @@ public class EkycController {
         return ResponseEntity.ok(apiResponse);
     }
 
+    // ĐÃ SỬA: Chỉ nhận 2 ảnh để gọi AI, không cần customer_id, không lưu Database
     @PostMapping("/verify")
-    public ResponseEntity<ApiResponse<EkycHistory>> verifyCustomerFace(
-            @RequestParam("customer_id") Long customerId, // Nhận customer_id đã tạo tạm ở Bước 1
+    public ResponseEntity<ApiResponse<AiFaceResponse>> verifyCustomerFace(
             @RequestParam("cccd_image") MultipartFile cccdImage,
-            @RequestParam("selfie_image") MultipartFile selfieImage,
-            @RequestParam("cccd_data_json") String cccdDataJson) {
+            @RequestParam("selfie_image") MultipartFile selfieImage) {
 
-        String currentUsername = SecurityContextHolder.getContext().getAuthentication().getName();
+        AiFaceResponse faceResponse = ekycService.verifyFaceOnly(cccdImage, selfieImage);
 
-        // Truyền customerId vào làm tham số đầu tiên
-        EkycHistory executionReport = ekycService.verifyFaceAndSaveCustomer(
-                customerId, cccdImage, selfieImage, cccdDataJson, currentUsername);
-
-        ApiResponse<EkycHistory> apiResponse = ApiResponse.<EkycHistory>builder()
+        ApiResponse<AiFaceResponse> apiResponse = ApiResponse.<AiFaceResponse>builder()
                 .success(true)
-                .message("Xác thực sinh trắc học khuôn mặt và lưu hồ sơ khách hàng thành công")
-                .data(executionReport)
+                .message("So khớp khuôn mặt thành công")
+                .data(faceResponse)
                 .build();
 
         return ResponseEntity.ok(apiResponse);
