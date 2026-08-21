@@ -12,6 +12,7 @@ import com.cmc.ekyc.validator.CCCDValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.cmc.ekyc.enums.VerificationStatus;
 
 @Service
 public class EkycServiceImpl implements EkycService {
@@ -65,17 +66,38 @@ public class EkycServiceImpl implements EkycService {
     }
 
     // -----------------------------------------------------------------------------
-    // API MỚI DÀNH CHO BƯỚC 6: CHỈ SO SÁNH KHUÔN MẶT, KHÔNG LƯU DATABASE
+    // ĐÃ SỬA: LƯU LỊCH SỬ ĐỐI CHIẾU NGAY LẬP TỨC (BẤT KỂ THÀNH CÔNG HAY THẤT BẠI)
     // -----------------------------------------------------------------------------
     @Override
-    public AiFaceResponse verifyFaceOnly(MultipartFile cccdImage, MultipartFile selfieImage) {
+    @Transactional // Bắt buộc phải có chữ này vì ta có ghi vào Database
+    public AiFaceResponse verifyFaceOnly(MultipartFile cccdImage, MultipartFile selfieImage, String cccdNumber) {
         try {
-            // Chỉ gọi AI đối sánh khuôn mặt
+            // 1. Gọi AI đối sánh khuôn mặt
             AiFaceResponse faceResponse = aiClient.callFaceVerification(cccdImage, selfieImage);
 
             if (faceResponse == null) {
                 throw new BusinessException("Không thể nhận phản hồi từ hệ thống AI.");
             }
+
+            // 2. Lấy điểm số từ AI trả về
+            Float rawScore = faceResponse.getSimilarityScore() != null ? faceResponse.getSimilarityScore() : 0f;
+            Float score = (rawScore <= 1.0f && rawScore > 0f) ? rawScore * 100.0f : rawScore;
+
+            VerificationStatus status = (score >= 50.0f) ? VerificationStatus.MATCHED : VerificationStatus.NOT_MATCHED;
+
+            // 3. Lưu ảnh Selfie lại làm bằng chứng lưu trữ
+            String selfiePath = fileUtil.saveFile(selfieImage, "selfie_log");
+
+            // 4. Tạo và lưu ngay 1 bản Lịch sử ẩn danh xuống Database
+            EkycHistory history = EkycHistory.builder()
+                    .customer(null) // Khách hàng chưa đăng ký xong nên ID tạm thời là rỗng
+                    .cccdNumber(cccdNumber)
+                    .faceImageUrl(selfiePath)
+                    .similarityScore(score)
+                    .threshold(50.0f)
+                    .result(status)
+                    .build();
+            historyRepository.save(history);
 
             return faceResponse;
         } catch (Exception e) {

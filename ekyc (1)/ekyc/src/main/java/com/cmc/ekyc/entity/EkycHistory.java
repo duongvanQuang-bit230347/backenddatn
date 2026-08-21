@@ -18,8 +18,11 @@ public class EkycHistory {
     @Column(name = "verification_id")
     private Long id;
 
+    @Column(name = "cccd_number", length = 20)
+    private String cccdNumber;
+
     @ManyToOne
-    @JoinColumn(name = "customer_id", nullable = false) // Khách hàng có thể eKYC nhiều lần (1-N) [cite: 970]
+    @JoinColumn(name = "customer_id") // Khách hàng có thể eKYC nhiều lần (1-N) [cite: 970]
     private Customer customer;
 
     @Column(name = "face_image_url", columnDefinition = "TEXT") // Đường dẫn lưu tệp chân dung selfie [cite: 918]

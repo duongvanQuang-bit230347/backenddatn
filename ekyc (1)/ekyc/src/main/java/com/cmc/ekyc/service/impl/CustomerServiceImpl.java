@@ -24,8 +24,6 @@ public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
-
-    // ĐÃ THÊM: Các Repository và Util cần thiết để lưu toàn bộ hồ sơ
     private final CccdInformationRepository cccdInformationRepository;
     private final EkycHistoryRepository historyRepository;
     private final UserRepository userRepository;
@@ -58,9 +56,6 @@ public class CustomerServiceImpl implements CustomerService {
         return customerMapper.toResponse(savedCustomer);
     }
 
-    // =========================================================================
-    // ĐÃ THÊM: HÀM LƯU TỔNG HỢP (GỌI TỪ BƯỚC 7)
-    // =========================================================================
     @Override
     @Transactional
     public CustomerResponse registerFullCustomer(
@@ -98,7 +93,6 @@ public class CustomerServiceImpl implements CustomerService {
 
             // 5. Tạo và lưu Customer
             Customer customer = new Customer();
-            // Lấy tên từ CCCD làm chuẩn, nếu OCR không có thì lấy tên nhập từ form
             customer.setFullName(savedCccd.getFullName() != null && !savedCccd.getFullName().isBlank() ? savedCccd.getFullName() : fullName);
             customer.setPhone(phone);
             customer.setEmail(email);
@@ -109,15 +103,17 @@ public class CustomerServiceImpl implements CustomerService {
             }
             Customer savedCustomer = customerRepository.save(customer);
 
-            // 6. Lưu EkycHistory
-            EkycHistory history = EkycHistory.builder()
-                    .customer(savedCustomer)
-                    .faceImageUrl(selfiePath)
-                    .similarityScore(similarityScore)
-                    .threshold(0.60f)
-                    .result(similarityScore >= 80.0f ? VerificationStatus.MATCHED : VerificationStatus.NOT_MATCHED)
-                    .build();
-            historyRepository.save(history);
+            // =====================================================================
+            // 6. ĐÃ SỬA: TÌM LẠI LỊCH SỬ TỪ BƯỚC 6 VÀ CẬP NHẬT (KHÔNG TẠO MỚI)
+            // =====================================================================
+            EkycHistory lastHistory = historyRepository
+                    .findFirstByCccdNumberOrderByVerifyTimeDesc(validatedCccd.getCccdNumber())
+                    .orElse(null);
+
+            if (lastHistory != null) {
+                lastHistory.setCustomer(savedCustomer);
+                historyRepository.save(lastHistory);
+            }
 
             return customerMapper.toResponse(savedCustomer);
 

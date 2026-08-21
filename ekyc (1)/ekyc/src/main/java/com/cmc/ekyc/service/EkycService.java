@@ -8,7 +8,7 @@ import com.cmc.ekyc.dto.response.AiFaceResponse;
 public interface EkycService {
 
     CccdInformation processCccdOcr(MultipartFile file);
-    AiFaceResponse verifyFaceOnly(MultipartFile cccdImage, MultipartFile selfieImage);
+    AiFaceResponse verifyFaceOnly(MultipartFile cccdImage, MultipartFile selfieImage, String cccdNumber);
 
 
 }

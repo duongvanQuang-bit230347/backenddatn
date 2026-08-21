@@ -36,9 +36,10 @@ public class EkycController {
     @PostMapping("/verify")
     public ResponseEntity<ApiResponse<AiFaceResponse>> verifyCustomerFace(
             @RequestParam("cccd_image") MultipartFile cccdImage,
-            @RequestParam("selfie_image") MultipartFile selfieImage) {
+            @RequestParam("selfie_image") MultipartFile selfieImage,
+            @RequestParam(value = "cccd_number", required = false) String cccdNumber) {
 
-        AiFaceResponse faceResponse = ekycService.verifyFaceOnly(cccdImage, selfieImage);
+        AiFaceResponse faceResponse = ekycService.verifyFaceOnly(cccdImage, selfieImage, cccdNumber);
 
         ApiResponse<AiFaceResponse> apiResponse = ApiResponse.<AiFaceResponse>builder()
                 .success(true)
