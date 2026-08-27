@@ -9,15 +9,19 @@ import java.time.format.DateTimeParseException;
 
 @Component
 public class CCCDValidator {
+    // ĐÃ SỬA HÀM NÀY
     public void validate(String cccdNumber) {
         if (!StringUtils.hasText(cccdNumber)) {
-            throw new BusinessException("Không thể nhận diện hoặc trích xuất số CCCD từ ảnh đầu vào.");
+            throw new BusinessException("CARD_DETECTION_FAILED: Hệ thống không nhận diện được số Căn cước công dân trong ảnh.");
         }
-        // Biểu thức chính quy kiểm tra định dạng chính xác 12 chữ số [cite: 688, 750]
-        if (!cccdNumber.matches("\\d{12}")) {
-            throw new BusinessException("Số căn cước công dân trích xuất không hợp lệ (Phải bao gồm đúng 12 ký tự số).");
+
+        String cleanNumber = cccdNumber.trim();
+
+        if (!cleanNumber.matches("\\d{12}")) {
+            throw new BusinessException("CARD_DETECTION_FAILED: Số căn cước công dân trích xuất không hợp lệ (Phải bao gồm đúng 12 ký tự số).");
         }
     }
+
     private final DateTimeFormatter expiryFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public void validateExpiryDate(String expiryDateStr) {

@@ -46,7 +46,10 @@ public class EkycServiceImpl implements EkycService {
     public CccdInformation processCccdOcr(MultipartFile file) {
         // 1. Gọi AI OCR từ FastAPI
         AiOcrResponse aiResponse = aiClient.callOcrService(file);
-
+// 2. Kiểm tra nếu AI trả về rỗng hoàn toàn (Ảnh không phải CCCD/Bị lóa mờ nặng)
+        if (aiResponse == null) {
+            throw new BusinessException("CARD_DETECTION_FAILED: Hệ thống không thể trích xuất dữ liệu từ ảnh này.");
+        }
         // 2. Validate dữ liệu OCR
         cccdValidator.validate(aiResponse.getIdNumber());
         String expiry = aiResponse.getDateOfExpiry() != null ? aiResponse.getDateOfExpiry() : "";
@@ -83,7 +86,7 @@ public class EkycServiceImpl implements EkycService {
             Float rawScore = faceResponse.getSimilarityScore() != null ? faceResponse.getSimilarityScore() : 0f;
             Float score = (rawScore <= 1.0f && rawScore > 0f) ? rawScore * 100.0f : rawScore;
 
-            VerificationStatus status = (score >= 70.0f) ? VerificationStatus.MATCHED : VerificationStatus.NOT_MATCHED;
+            VerificationStatus status = (score >= 60.0f) ? VerificationStatus.MATCHED : VerificationStatus.NOT_MATCHED;
 
             // 3. Lưu ảnh Selfie lại làm bằng chứng lưu trữ
             String selfiePath = fileUtil.saveFile(selfieImage, "selfie_log");
@@ -94,7 +97,7 @@ public class EkycServiceImpl implements EkycService {
                     .cccdNumber(cccdNumber)
                     .faceImageUrl(selfiePath)
                     .similarityScore(score)
-                    .threshold(70.0f)
+                    .threshold(60.0f)
                     .result(status)
                     .build();
             historyRepository.save(history);
