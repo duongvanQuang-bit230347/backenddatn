@@ -28,4 +28,8 @@ public class UserCreateRequest {
     private String email;
 
     private Role role;
+
+    @NotBlank(message = "Số điện thoại không được để trống")
+    @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại phải bao gồm 10 chữ số và bắt đầu bằng số 0")
+    private String phone;
 }

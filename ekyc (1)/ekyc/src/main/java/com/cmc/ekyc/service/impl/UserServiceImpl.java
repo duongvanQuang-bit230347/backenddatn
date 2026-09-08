@@ -37,12 +37,16 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("Địa chỉ Email " + request.getEmail() + " đã được sử dụng!");
         }
 
+        if (request.getPhone() != null && userRepository.existsByPhone(request.getPhone())) {
+            throw new BusinessException("Số điện thoại " + request.getPhone() + " đã được đăng ký cho tài khoản khác!");
+        }
         User user = new User();
         user.setUsername(request.getUsername());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setFullName(request.getFullName());
         user.setEmail(request.getEmail());
         user.setRole(request.getRole());
+        user.setPhone(request.getPhone());
         user.setCreatedAt(LocalDateTime.now());
 
         User saved = userRepository.save(user);
@@ -54,9 +58,16 @@ public class UserServiceImpl implements UserService {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy User ID: " + id));
 
+        if (request.getPhone() != null
+                && !request.getPhone().equals(user.getPhone())
+                && userRepository.existsByPhone(request.getPhone())) {
+            throw new BusinessException("Số điện thoại " + request.getPhone() + " đã được đăng ký cho tài khoản khác!");
+        }
+
         user.setFullName(request.getFullName());
         user.setEmail(request.getEmail());
         user.setRole(request.getRole());
+        user.setPhone(request.getPhone());
 
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
